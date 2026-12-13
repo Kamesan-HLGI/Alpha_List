@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha 記事一覧</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--line:#e4e3dc;--acc:#0b6bcb;--new:#d9480f}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--fg:#ecece6;--mut:#9a9a92;--card:#1f1f1c;--line:#33332f;--acc:#6cb2ff;--new:#ff8a50}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.25rem;margin:8px 0 4px}
+.sub{color:var(--mut);font-size:.85rem;margin-bottom:12px}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+input,select{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
+select{flex:0 0 auto}
+.week{color:var(--mut);font-size:.8rem;margin:18px 0 6px;letter-spacing:.04em}
+a.card{display:block;padding:12px 14px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}
+a.card:active{border-color:var(--acc)}
+.t{font-weight:600}
+.m{color:var(--mut);font-size:.8rem;margin-top:2px}
+.new{color:var(--new);font-weight:700;font-size:.72rem;margin-right:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Alpha 記事一覧</h1>
+<div class="sub" id="sub">読み込み中…</div>
+<div class="bar">
+  <input id="q" type="search" placeholder="タイトル検索">
+  <select id="cat"><option value="">すべて</option></select>
+</div>
+<div id="list"></div>
+</main>
+<script>
+let all = [];
+const $ = id => document.getElementById(id);
+const weekAgo = Date.now() - 7*24*3600*1000;
+
+function render(){
+  const q = $("q").value.trim().toLowerCase(), c = $("cat").value;
+  const rows = all.filter(a => (!c || a.category===c) && (!q || a.title.toLowerCase().includes(q)));
+  const box = $("list"); box.textContent = "";
+  let lastKey = null;
+  for (const a of rows){
+    const key = (a.published || "").slice(0,7) || "日付不明";
+    if (key !== lastKey){
+      const h = document.createElement("div"); h.className = "week"; h.textContent = key; box.append(h);
+      lastKey = key;
+    }
+    const el = document.createElement("a"); el.className = "card"; el.href = a.url; el.target = "_blank"; el.rel = "noopener";
+    const t = document.createElement("div"); t.className = "t";
+    if (Date.parse(a.first_seen) > weekAgo){ const n = document.createElement("span"); n.className = "new"; n.textContent = "NEW"; t.append(n); }
+    t.append(a.title);
+    const m = document.createElement("div"); m.className = "m"; m.textContent = [a.published, a.category].filter(Boolean).join(" ・ ");
+    el.append(t, m); box.append(el);
+  }
+  if (!rows.length) box.textContent = "該当なし";
+}
+
+fetch("data/articles.json", {cache:"no-store"}).then(r => r.json()).then(d => {
+  all = d;
+  const cats = [...new Set(d.map(a => a.category))].sort();
+  for (const c of cats){ const o = document.createElement("option"); o.value = c; o.textContent = c; $("cat").append(o); }
+  const last = d.reduce((m,a) => a.first_seen > m ? a.first_seen : m, "");
+  $("sub").textContent = `${d.length}件 ・ 最終追加 ${last.replace("T"," ").slice(0,16)}`;
+  render();
+}).catch(() => { $("sub").textContent = "データを読み込めませんでした"; });
+$("q").addEventListener("input", render);
+$("cat").addEventListener("change", render);
+</script>
+</body>
+</html>
