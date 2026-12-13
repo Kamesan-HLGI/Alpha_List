@@ -1,0 +1,39 @@
+name: update-alpha-list
+
+on:
+  schedule:
+    - cron: "0 22 * * 5"   # 土 07:00 JST
+    - cron: "0 0 * * 6"    # 土 09:00 JST（取りこぼし対策）
+    - cron: "0 3 * * 6"    # 土 12:00 JST（最終確認）
+  workflow_dispatch:        # 手動実行ボタン
+
+permissions:
+  contents: write
+
+env:
+  NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch article list
+        run: python scripts/update.py
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || { git commit -m "update articles"; git push; }
+      - name: Notify (ntfy)
+        if: env.NTFY_TOPIC != ''
+        run: |
+          if [ -s new.txt ]; then
+            curl -sS -H "Title: Alpha updated" \
+                 -H "Click: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" \
+                 -d @new.txt "https://ntfy.sh/${NTFY_TOPIC}"
+          fi
